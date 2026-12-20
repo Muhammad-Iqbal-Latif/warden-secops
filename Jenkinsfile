@@ -2,7 +2,7 @@ pipeline {
     agent any
 
     parameters {
-        string(name: 'DOCKERHUB_USER', defaultValue: 'yourdockerhubuser', description: 'DockerHub username for image tagging and push')
+        string(name: 'DOCKERHUB_USER', defaultValue: 'iqbal1512', description: 'DockerHub username for image tagging and push')
         string(name: 'APP_VERSION', defaultValue: 'v1.0.0', description: 'Application release version displayed in WARDEN UI')
         booleanParam(name: 'ENABLE_HPA', defaultValue: true, description: 'Apply HorizontalPodAutoscaler manifests in Stage 6')
         booleanParam(name: 'RUN_CLEANUP', defaultValue: true, description: 'Execute Stage 8 automated cleanup after verification delay')
