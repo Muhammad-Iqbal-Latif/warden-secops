@@ -126,12 +126,3 @@ def test_prometheus_metrics_and_health_endpoints(base_url):
     assert metrics.status_code == 200
     assert "warden_http_requests_total" in metrics.text
     assert "warden_http_request_duration_seconds" in metrics.text
-
-
-def test_intentional_failure_screenshot_demo(driver, base_url):
-    """Temporary demo test to verify Stage 5d failure screenshot capture and Stage 5e deployment gating."""
-    driver.get(f"{base_url}/")
-    WebDriverWait(driver, 10).until(
-        EC.presence_of_element_located((By.CSS_SELECTOR, "[data-testid='posture-score']"))
-    )
-    assert "EXPECTED_BROKEN_TITLE_FOR_STAGE_5D_DEMO" in driver.title
