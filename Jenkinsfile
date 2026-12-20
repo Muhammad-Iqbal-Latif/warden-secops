@@ -11,10 +11,13 @@ pipeline {
 
     environment {
         DOCKERHUB_CREDS = credentials('dockerhub-creds')
+        DOCKERHUB_USER  = "${params.DOCKERHUB_USER ?: 'iqbal1512'}"
+        APP_VERSION     = "${params.APP_VERSION ?: 'v1.0.0'}"
+        ENABLE_HPA      = "${params.ENABLE_HPA == null ? true : params.ENABLE_HPA}"
         IMAGE_TAG       = "${env.BUILD_NUMBER}"
-        INTEL_IMAGE     = "${params.DOCKERHUB_USER}/warden-intel-service"
-        SCANNER_IMAGE   = "${params.DOCKERHUB_USER}/warden-scanner-service"
-        PORTAL_IMAGE    = "${params.DOCKERHUB_USER}/warden-web-portal"
+        INTEL_IMAGE     = "${params.DOCKERHUB_USER ?: 'iqbal1512'}/warden-intel-service"
+        SCANNER_IMAGE   = "${params.DOCKERHUB_USER ?: 'iqbal1512'}/warden-scanner-service"
+        PORTAL_IMAGE    = "${params.DOCKERHUB_USER ?: 'iqbal1512'}/warden-web-portal"
     }
 
     options {
@@ -155,11 +158,12 @@ pipeline {
                                 -e SCREENSHOT_DIR="/workspace/screenshots" \
                                 -e CAPTURE_ALL_SCREENSHOTS="1" \
                                 python:3.11-slim bash -c '
-                                    set -e
                                     pip install --no-cache-dir -r tests/functional/requirements.txt
                                     pytest -v tests/functional/test_e2e_workflows.py \
                                         --junitxml=/workspace/reports/functional-tests.xml
-                                    chmod -R a+rwX /workspace/reports /workspace/screenshots
+                                    TEST_EXIT=$?
+                                    chmod -R a+rwX /workspace/reports /workspace/screenshots || true
+                                    exit ${TEST_EXIT}
                                 '
                         '''
                     } finally {
@@ -256,21 +260,21 @@ pipeline {
         // =====================================================================
         stage('8. Cleanup') {
             when {
-                expression { return params.RUN_CLEANUP == true }
+                expression { return (params.RUN_CLEANUP == null ? true : params.RUN_CLEANUP) == true }
             }
             steps {
                 script {
-                    int delaySec = params.CLEANUP_DELAY_SECONDS.toInteger()
+                    int delaySec = (params.CLEANUP_DELAY_SECONDS ?: '300').toInteger()
                     echo "=== STAGE 8: WAITING ${delaySec}s FOR APPLICATION & MONITORING VERIFICATION ==="
                     sleep(time: delaySec, unit: 'SECONDS')
 
                     echo '=== CLEANING UP KUBERNETES APPLICATION & MONITORING RESOURCES ==='
                     sh '''
                         kubectl delete -f monitoring/ --ignore-not-found || true
-                        kubectl delete namespace monitoring --ignore-not-found --wait=false || true
+                        kubectl delete namespace monitoring --ignore-not-found --timeout=120s || true
 
                         kubectl delete -f k8s-rendered/ --ignore-not-found || true
-                        kubectl delete namespace warden-secops --ignore-not-found --wait=false || true
+                        kubectl delete namespace warden-secops --ignore-not-found --timeout=120s || true
                         kubectl delete pv warden-postgres-pv --ignore-not-found || true
 
                         echo '=== REMOVING ONLY WARDEN APPLICATION CONTAINERS & LOCAL IMAGES ==='
