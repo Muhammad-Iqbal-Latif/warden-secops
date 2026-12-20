@@ -22,11 +22,12 @@ sudo apt-get update -y
 sudo apt-get install -y docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin
 sudo usermod -aG docker "$USER"
 
-echo ">>> [3/6] Installing Java 17 & Jenkins..."
-sudo apt-get install -y openjdk-17-jre
-curl -fsSL https://pkg.jenkins.io/debian-stable/jenkins.io-2023.key | sudo tee \
-  /usr/share/keyrings/jenkins-keyring.asc > /dev/null
-echo "deb [signed-by=/usr/share/keyrings/jenkins-keyring.asc] https://pkg.jenkins.io/debian-stable binary/" | \
+echo ">>> [3/6] Installing Java 21 & Jenkins..."
+sudo apt-get install -y openjdk-21-jre
+sudo mkdir -p /etc/apt/keyrings
+sudo wget -O /etc/apt/keyrings/jenkins-keyring.asc \
+  https://pkg.jenkins.io/debian-stable/jenkins.io-2026.key
+echo "deb [signed-by=/etc/apt/keyrings/jenkins-keyring.asc] https://pkg.jenkins.io/debian-stable binary/" | \
   sudo tee /etc/apt/sources.list.d/jenkins.list > /dev/null
 sudo apt-get update -y
 sudo apt-get install -y jenkins
@@ -62,6 +63,13 @@ sudo systemctl restart jenkins
 echo ""
 echo "=============================================================================="
 echo "BOOTSTRAP COMPLETE!"
+echo "Waiting for Jenkins initial admin password..."
+for i in $(seq 1 30); do
+  if sudo test -f /var/lib/jenkins/secrets/initialAdminPassword; then
+    break
+  fi
+  sleep 2
+done
 echo "Initial Jenkins Admin Password:"
 sudo cat /var/lib/jenkins/secrets/initialAdminPassword
 echo ""
