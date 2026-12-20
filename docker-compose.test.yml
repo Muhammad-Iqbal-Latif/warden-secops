@@ -1,0 +1,61 @@
+name: warden-staging
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    labels:
+      com.warden.project: "warden-secops"
+    environment:
+      POSTGRES_USER: warden
+      POSTGRES_PASSWORD: warden_test_password
+      POSTGRES_DB: wardendb_test
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U warden -d wardendb_test"]
+      interval: 3s
+      timeout: 3s
+      retries: 15
+
+  intel-service:
+    image: ${DOCKERHUB_USER:-wardenlocal}/warden-intel-service:${IMAGE_TAG:-latest}
+    labels:
+      com.warden.project: "warden-secops"
+    environment:
+      DATABASE_URL: postgresql+psycopg://warden:warden_test_password@postgres:5432/wardendb_test
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  scanner-service:
+    image: ${DOCKERHUB_USER:-wardenlocal}/warden-scanner-service:${IMAGE_TAG:-latest}
+    labels:
+      com.warden.project: "warden-secops"
+    environment:
+      DATABASE_URL: postgresql+psycopg://warden:warden_test_password@postgres:5432/wardendb_test
+      INTEL_SERVICE_URL: http://intel-service:5001
+    depends_on:
+      postgres:
+        condition: service_healthy
+      intel-service:
+        condition: service_started
+
+  web-portal:
+    image: ${DOCKERHUB_USER:-wardenlocal}/warden-web-portal:${IMAGE_TAG:-latest}
+    labels:
+      com.warden.project: "warden-secops"
+    environment:
+      INTEL_SERVICE_URL: http://intel-service:5001
+      SCANNER_SERVICE_URL: http://scanner-service:5002
+      APP_VERSION: ${APP_VERSION:-v1.0.0-staging}
+    depends_on:
+      intel-service:
+        condition: service_started
+      scanner-service:
+        condition: service_started
+
+  selenium:
+    image: selenium/standalone-chromium:latest
+    labels:
+      com.warden.project: "warden-secops"
+    shm_size: 1g
+    environment:
+      SE_NODE_MAX_SESSIONS: "2"

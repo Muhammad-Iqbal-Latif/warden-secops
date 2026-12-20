@@ -1,0 +1,185 @@
+{% extends "base.html" %}
+{% block title %}WARDEN // Command Overview{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <div>
+    <div class="eyebrow">01 // Tactical Command Overview</div>
+    <h1 class="page-title">Security Posture &amp; Live Threat Surface</h1>
+    <p class="page-subtitle">Real-time operational aggregation across Threat Intelligence, Cryptographic Audit Engine, and Incident Response Ledger.</p>
+  </div>
+  <div class="action-group">
+    <a href="{{ url_for('scanner_page') }}" class="btn btn-primary" data-testid="cta-launch-audit">Run Asset Audit</a>
+    <a href="{{ url_for('vulnerabilities_page') }}" class="btn btn-outline">Manage CVEs</a>
+  </div>
+</div>
+
+<div class="grid-command">
+  <section class="posture-card" data-testid="posture-card">
+    <div class="hazard-strip"></div>
+    <div class="posture-top">
+      <div>
+        <div class="eyebrow">Defense Readiness Index</div>
+        <div class="posture-number-row">
+          <span class="posture-score" data-testid="posture-score">{{ intel_summary.posture_score }}</span>
+          <span class="posture-denom">/ 100</span>
+        </div>
+        <div class="meter-track" aria-label="Security posture meter">
+          <div class="meter-fill" style="width: {{ intel_summary.posture_score }}%;"></div>
+        </div>
+      </div>
+
+      <div class="posture-meta">
+        <div>MITIGATING: <strong style="color:var(--sand);">{{ intel_summary.mitigating_vulnerabilities }}</strong></div>
+        <div>PATCHED: <strong style="color:var(--sand);">{{ intel_summary.patched_vulnerabilities }}</strong></div>
+        <div>MONITORED FLEET: <strong style="color:var(--sand);">{{ intel_summary.total_assets }}</strong></div>
+        <div>CRIT SCANS: <strong style="color:var(--tangerine);">{{ scanner_stats.critical_scans }}</strong></div>
+      </div>
+    </div>
+
+    <div class="kpi-strip">
+      <div class="kpi-cell">
+        <div class="kpi-label">Open CVEs</div>
+        <div class="kpi-val accent" data-testid="kpi-open-cves">{{ intel_summary.open_vulnerabilities }}</div>
+      </div>
+      <div class="kpi-cell">
+        <div class="kpi-label">Audits Run</div>
+        <div class="kpi-val" data-testid="kpi-total-scans">{{ scanner_stats.total_scans }}</div>
+      </div>
+      <div class="kpi-cell">
+        <div class="kpi-label">Active Inc.</div>
+        <div class="kpi-val accent" data-testid="kpi-active-incidents">{{ scanner_stats.active_incidents }}</div>
+      </div>
+    </div>
+  </section>
+
+  <section class="panel" style="margin-bottom:0;">
+    <div class="panel-header">
+      <h2 class="panel-title">Advisory Severity Distribution &amp; Monitored Fleet</h2>
+      <span class="mono" style="font-size:11px;">{{ intel_summary.total_vulnerabilities }} ADVISORIES // {{ intel_summary.total_assets }} ASSETS</span>
+    </div>
+
+    {% set total_v = intel_summary.total_vulnerabilities if intel_summary.total_vulnerabilities > 0 else 1 %}
+    <div class="sev-matrix">
+      <div class="sev-cell sev-crit">
+        <div class="kpi-label" style="color:var(--navy);">Critical</div>
+        <div class="sev-count">{{ intel_summary.by_severity.CRITICAL }}</div>
+        <div class="sev-bar">
+          <div class="sev-bar-fill" style="width: {{ (intel_summary.by_severity.CRITICAL * 100 / total_v)|round|int }}%;"></div>
+        </div>
+      </div>
+      <div class="sev-cell">
+        <div class="kpi-label" style="color:var(--navy-muted);">High</div>
+        <div class="sev-count">{{ intel_summary.by_severity.HIGH }}</div>
+        <div class="sev-bar">
+          <div class="sev-bar-fill" style="width: {{ (intel_summary.by_severity.HIGH * 100 / total_v)|round|int }}%;"></div>
+        </div>
+      </div>
+      <div class="sev-cell">
+        <div class="kpi-label" style="color:var(--navy-muted);">Medium</div>
+        <div class="sev-count">{{ intel_summary.by_severity.MEDIUM }}</div>
+        <div class="sev-bar">
+          <div class="sev-bar-fill" style="width: {{ (intel_summary.by_severity.MEDIUM * 100 / total_v)|round|int }}%;"></div>
+        </div>
+      </div>
+      <div class="sev-cell">
+        <div class="kpi-label" style="color:var(--navy-muted);">Low</div>
+        <div class="sev-count">{{ intel_summary.by_severity.LOW }}</div>
+        <div class="sev-bar">
+          <div class="sev-bar-fill" style="width: {{ (intel_summary.by_severity.LOW * 100 / total_v)|round|int }}%;"></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="asset-grid">
+      {% for asset in assets %}
+      <div class="asset-card">
+        <div class="asset-head">
+          <span class="asset-code">{{ asset.asset_code }}</span>
+          <span class="stamp {{ 'stamp-critical' if asset.exposure == 'EXTERNAL' else 'stamp-low' }}">{{ asset.exposure }}</span>
+        </div>
+        <div class="asset-host">{{ asset.hostname }} &middot; {{ asset.zone }}</div>
+        <div class="asset-stack">{{ asset.software_stack }}</div>
+        <div>
+          <a class="btn btn-outline btn-sm" href="{{ url_for('scanner_page', host=asset.hostname, stack=asset.software_stack, exposure=asset.exposure) }}">
+            Audit Target &rarr;
+          </a>
+        </div>
+      </div>
+      {% else %}
+      <div class="empty-state">No monitored assets available from intel-service.</div>
+      {% endfor %}
+    </div>
+  </section>
+</div>
+
+<div class="grid-2">
+  <section class="panel">
+    <div class="panel-header-light">
+      <h2 class="panel-title">Priority Unpatched Advisories</h2>
+      <a href="{{ url_for('vulnerabilities_page') }}" class="mono" style="font-size:11px; text-decoration:underline;">FULL LEDGER &rarr;</a>
+    </div>
+    <div class="table-wrap">
+      <table class="ledger">
+        <thead>
+          <tr>
+            <th>CVE ID</th>
+            <th>Component &amp; Advisory</th>
+            <th>CVSS</th>
+            <th>Severity</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for vuln in priority_vulns %}
+          <tr>
+            <td class="mono" style="font-weight:700; white-space:nowrap;">{{ vuln.cve_id }}</td>
+            <td>
+              <div class="row-title">{{ vuln.title }}</div>
+              <div class="row-note mono">pkg:{{ vuln.affected_component }} &middot; {{ vuln.status }}</div>
+            </td>
+            <td class="mono" style="font-weight:700;">{{ vuln.cvss_score }}</td>
+            <td><span class="stamp stamp-{{ vuln.severity|lower }}">{{ vuln.severity }}</span></td>
+          </tr>
+          {% else %}
+          <tr><td colspan="4" class="empty-state">All advisories are currently patched.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="panel">
+    <div class="panel-header-light">
+      <h2 class="panel-title">Active Incident Response Queue</h2>
+      <a href="{{ url_for('incidents_page') }}" class="mono" style="font-size:11px; text-decoration:underline;">INCIDENT DESK &rarr;</a>
+    </div>
+    <div class="table-wrap">
+      <table class="ledger">
+        <thead>
+          <tr>
+            <th>Code</th>
+            <th>Incident &amp; Target</th>
+            <th>Severity</th>
+            <th>State</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for inc in active_incidents %}
+          <tr>
+            <td class="mono" style="font-weight:700; white-space:nowrap;">{{ inc.incident_code }}</td>
+            <td>
+              <div class="row-title">{{ inc.title }}</div>
+              <div class="row-note mono">{{ inc.source_target }}</div>
+            </td>
+            <td><span class="stamp stamp-{{ inc.severity|lower }}">{{ inc.severity }}</span></td>
+            <td><span class="stamp stamp-{{ inc.status|lower }}">{{ inc.status }}</span></td>
+          </tr>
+          {% else %}
+          <tr><td colspan="4" class="empty-state">No open incidents in active queue.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+</div>
+{% endblock %}

@@ -1,0 +1,111 @@
+{% extends "base.html" %}
+{% block title %}WARDEN // Incident Response Desk{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <div>
+    <div class="eyebrow">04 // Incident Response &amp; Containment</div>
+    <h1 class="page-title">Active Incident Desk</h1>
+    <p class="page-subtitle">Track security escalations from <span class="mono">TRIAGE</span> through <span class="mono">CONTAINED</span> to <span class="mono">RESOLVED</span>.</p>
+  </div>
+  <div class="action-group">
+    <a href="{{ url_for('incidents_page') }}" class="btn {{ 'btn-navy' if not status_filter else 'btn-outline' }} btn-sm">All</a>
+    <a href="{{ url_for('incidents_page', status='TRIAGE') }}" class="btn {{ 'btn-navy' if status_filter == 'TRIAGE' else 'btn-outline' }} btn-sm">Triage</a>
+    <a href="{{ url_for('incidents_page', status='CONTAINED') }}" class="btn {{ 'btn-navy' if status_filter == 'CONTAINED' else 'btn-outline' }} btn-sm">Contained</a>
+    <a href="{{ url_for('incidents_page', status='RESOLVED') }}" class="btn {{ 'btn-navy' if status_filter == 'RESOLVED' else 'btn-outline' }} btn-sm">Resolved</a>
+  </div>
+</div>
+
+<div class="grid-ledger">
+  <section class="panel">
+    <div class="panel-header">
+      <h2 class="panel-title">Incident Ledger ({{ incidents|length }})</h2>
+      <span class="mono" style="font-size:11px;">PERSISTED VIA SCANNER-SERVICE</span>
+    </div>
+    <div class="table-wrap">
+      <table class="ledger" data-testid="incident-table">
+        <thead>
+          <tr>
+            <th>Code</th>
+            <th>Incident Details &amp; Analyst Notes</th>
+            <th>Severity</th>
+            <th>State</th>
+            <th>Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for inc in incidents %}
+          <tr data-testid="incident-row-{{ inc.incident_code }}">
+            <td class="mono" style="font-weight:700; white-space:nowrap;">{{ inc.incident_code }}</td>
+            <td>
+              <div class="row-title">{{ inc.title }}</div>
+              <div class="row-note mono">Target: {{ inc.source_target }}</div>
+              <div class="row-note">{{ inc.analyst_notes }}</div>
+            </td>
+            <td><span class="stamp stamp-{{ inc.severity|lower }}">{{ inc.severity }}</span></td>
+            <td><span class="stamp stamp-{{ inc.status|lower }}" data-testid="inc-status-{{ inc.id }}">{{ inc.status }}</span></td>
+            <td>
+              <div class="action-group">
+                {% if inc.status != 'CONTAINED' %}
+                <form method="post" action="{{ url_for('update_incident_status_action', incident_id=inc.id) }}">
+                  <input type="hidden" name="status" value="CONTAINED">
+                  <button type="submit" class="btn btn-outline btn-sm" data-testid="btn-contain-{{ inc.id }}">Contain</button>
+                </form>
+                {% endif %}
+                {% if inc.status != 'RESOLVED' %}
+                <form method="post" action="{{ url_for('update_incident_status_action', incident_id=inc.id) }}">
+                  <input type="hidden" name="status" value="RESOLVED">
+                  <button type="submit" class="btn btn-navy btn-sm" data-testid="btn-resolve-{{ inc.id }}">Resolve</button>
+                </form>
+                {% endif %}
+                {% if inc.status == 'RESOLVED' %}
+                <form method="post" action="{{ url_for('update_incident_status_action', incident_id=inc.id) }}">
+                  <input type="hidden" name="status" value="TRIAGE">
+                  <button type="submit" class="btn btn-outline btn-sm">Reopen</button>
+                </form>
+                {% endif %}
+              </div>
+            </td>
+          </tr>
+          {% else %}
+          <tr><td colspan="5" class="empty-state">No incidents found for the selected state.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="panel">
+    <div class="hazard-strip"></div>
+    <div class="panel-header">
+      <h2 class="panel-title">Open Security Incident</h2>
+    </div>
+    <div class="panel-body">
+      <form method="post" action="{{ url_for('create_incident_action') }}" data-testid="create-incident-form">
+        <div class="field">
+          <label for="inc-title">Incident Title</label>
+          <input type="text" id="inc-title" name="title" placeholder="Unauthorized Lateral Movement Attempt" required>
+        </div>
+        <div class="field">
+          <label for="inc-severity">Severity</label>
+          <select id="inc-severity" name="severity">
+            <option value="CRITICAL">CRITICAL</option>
+            <option value="HIGH" selected>HIGH</option>
+            <option value="MEDIUM">MEDIUM</option>
+            <option value="LOW">LOW</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="inc-source">Affected Asset / Source Target</label>
+          <input type="text" id="inc-source" name="source_target" placeholder="db-vault-03.warden.internal" required>
+        </div>
+        <div class="field">
+          <label for="inc-notes">Initial Triage &amp; Containment Notes</label>
+          <textarea id="inc-notes" name="analyst_notes" placeholder="Observed anomaly details, source IP, initial containment steps..." required></textarea>
+        </div>
+        <button type="submit" class="btn btn-primary" style="width:100%;" data-testid="btn-submit-incident">Log Incident</button>
+      </form>
+    </div>
+  </section>
+</div>
+{% endblock %}

@@ -1,0 +1,99 @@
+name: warden-secops
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: warden-postgres
+    labels:
+      com.warden.project: "warden-secops"
+    environment:
+      POSTGRES_USER: warden
+      POSTGRES_PASSWORD: warden_secure_password
+      POSTGRES_DB: wardendb
+    volumes:
+      - warden_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U warden -d wardendb"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    restart: unless-stopped
+
+  intel-service:
+    build:
+      context: ./services/intel-service
+      dockerfile: Dockerfile
+    image: ${DOCKERHUB_USER:-wardenlocal}/warden-intel-service:${IMAGE_TAG:-latest}
+    container_name: warden-intel-service
+    labels:
+      com.warden.project: "warden-secops"
+    environment:
+      DATABASE_URL: postgresql+psycopg://warden:warden_secure_password@postgres:5432/wardendb
+      PORT: "5001"
+    ports:
+      - "5001:5001"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:5001/ready')"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped
+
+  scanner-service:
+    build:
+      context: ./services/scanner-service
+      dockerfile: Dockerfile
+    image: ${DOCKERHUB_USER:-wardenlocal}/warden-scanner-service:${IMAGE_TAG:-latest}
+    container_name: warden-scanner-service
+    labels:
+      com.warden.project: "warden-secops"
+    environment:
+      DATABASE_URL: postgresql+psycopg://warden:warden_secure_password@postgres:5432/wardendb
+      INTEL_SERVICE_URL: http://intel-service:5001
+      PORT: "5002"
+    ports:
+      - "5002:5002"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      intel-service:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:5002/ready')"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped
+
+  web-portal:
+    build:
+      context: ./services/web-portal
+      dockerfile: Dockerfile
+    image: ${DOCKERHUB_USER:-wardenlocal}/warden-web-portal:${IMAGE_TAG:-latest}
+    container_name: warden-web-portal
+    labels:
+      com.warden.project: "warden-secops"
+    environment:
+      INTEL_SERVICE_URL: http://intel-service:5001
+      SCANNER_SERVICE_URL: http://scanner-service:5002
+      APP_VERSION: ${APP_VERSION:-v1.0.0}
+      PORT: "5000"
+    ports:
+      - "5000:5000"
+    depends_on:
+      intel-service:
+        condition: service_healthy
+      scanner-service:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:5000/ready')"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped
+
+volumes:
+  warden_pgdata:

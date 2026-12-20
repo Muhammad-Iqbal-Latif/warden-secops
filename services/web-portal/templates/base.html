@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}WARDEN // Cyber Operations Desk{% endblock %}</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/warden.css') }}">
+</head>
+<body>
+  <header class="topbar">
+    <a href="{{ url_for('dashboard') }}" class="brand-lockup">
+      <svg class="brand-mark" viewBox="0 0 36 36" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+        <rect x="2" y="2" width="32" height="32" stroke="#F5EFE6" stroke-width="2.5"/>
+        <path d="M8 10L13 26L18 14L23 26L28 10" stroke="#F26419" stroke-width="3" stroke-linecap="square" stroke-linejoin="miter"/>
+        <rect x="2" y="2" width="7" height="7" fill="#F26419"/>
+      </svg>
+      <div>
+        <div class="brand-name">WARDEN</div>
+        <div class="brand-sub">Cyber Operations Desk</div>
+      </div>
+    </a>
+
+    <div class="topbar-telemetry">
+      <span class="svc-pill {{ 'ok' if service_health.intel.ok else 'down' }}" data-testid="health-intel">
+        <span class="svc-pip"></span> INTEL-SVC
+      </span>
+      <span class="svc-pill {{ 'ok' if service_health.scanner.ok else 'down' }}" data-testid="health-scanner">
+        <span class="svc-pip"></span> SCANNER-SVC
+      </span>
+      <span class="svc-pill {{ 'ok' if service_health.database.ok else 'down' }}" data-testid="health-db">
+        <span class="svc-pip"></span> POSTGRES
+      </span>
+      <span class="version-stamp" data-testid="app-version">{{ app_version }}</span>
+      <span class="utc-clock" id="utc-clock">--:--:-- UTC</span>
+    </div>
+  </header>
+
+  <div class="shell">
+    <aside class="rail">
+      <div>
+        <div class="rail-section-label">Operations Modules</div>
+        <nav class="rail-nav" aria-label="Primary Navigation">
+          <a href="{{ url_for('dashboard') }}" class="rail-link {{ 'active' if active_nav == 'dashboard' else '' }}" data-testid="nav-dashboard">
+            <span><span class="rail-index">01</span>Command</span>
+            <span>&rarr;</span>
+          </a>
+          <a href="{{ url_for('vulnerabilities_page') }}" class="rail-link {{ 'active' if active_nav == 'vulnerabilities' else '' }}" data-testid="nav-vulnerabilities">
+            <span><span class="rail-index">02</span>CVE Ledger</span>
+            <span>&rarr;</span>
+          </a>
+          <a href="{{ url_for('scanner_page') }}" class="rail-link {{ 'active' if active_nav == 'scanner' else '' }}" data-testid="nav-scanner">
+            <span><span class="rail-index">03</span>Audit &amp; IOC</span>
+            <span>&rarr;</span>
+          </a>
+          <a href="{{ url_for('incidents_page') }}" class="rail-link {{ 'active' if active_nav == 'incidents' else '' }}" data-testid="nav-incidents">
+            <span><span class="rail-index">04</span>Incidents</span>
+            <span>&rarr;</span>
+          </a>
+        </nav>
+      </div>
+
+      <div class="rail-topology">
+        <div class="rail-topology-title">Service Mesh</div>
+        <div>web-portal :5000</div>
+        <div>&nbsp;&lfloor; intel-service :5001</div>
+        <div>&nbsp;&lfloor; scanner-service :5002</div>
+        <div>&nbsp;&nbsp;&nbsp;&lfloor; postgres :5432</div>
+        <div style="margin-top:8px;">
+          <a href="{{ url_for('metrics') }}" target="_blank" rel="noopener">Prometheus /metrics</a>
+        </div>
+      </div>
+    </aside>
+
+    <main class="workspace">
+      {% with messages = get_flashed_messages(with_categories=true) %}
+        {% if messages %}
+          <div class="flash-stack" data-testid="flash-messages">
+            {% for category, message in messages %}
+              <div class="banner {{ 'banner-error' if category == 'error' else 'banner-success' }}">
+                <span>{{ message }}</span>
+                <span class="mono">[{{ category|upper }}]</span>
+              </div>
+            {% endfor %}
+          </div>
+        {% endif %}
+      {% endwith %}
+
+      {% if upstream_warning %}
+        <div class="flash-stack">
+          <div class="banner banner-error">
+            <span>UPSTREAM TELEMETRY WARNING: {{ upstream_warning }}</span>
+            <span class="mono">[DEGRADED]</span>
+          </div>
+        </div>
+      {% endif %}
+
+      {% block content %}{% endblock %}
+    </main>
+  </div>
+
+  <script src="{{ url_for('static', filename='js/warden.js') }}"></script>
+</body>
+</html>

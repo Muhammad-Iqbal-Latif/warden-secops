@@ -1,0 +1,176 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: grafana-datasources
+  namespace: monitoring
+data:
+  prometheus-datasource.yaml: |
+    apiVersion: 1
+    datasources:
+      - name: Prometheus
+        type: prometheus
+        uid: prometheus
+        access: proxy
+        url: http://prometheus.monitoring.svc.cluster.local:9090
+        isDefault: true
+        editable: true
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: grafana-dashboard-provider
+  namespace: monitoring
+data:
+  dashboards.yaml: |
+    apiVersion: 1
+    providers:
+      - name: "WARDEN Dashboards"
+        orgId: 1
+        folder: "WARDEN SecOps"
+        type: file
+        disableDeletion: false
+        updateIntervalSeconds: 15
+        options:
+          path: /var/lib/grafana/dashboards
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: grafana-warden-dashboard
+  namespace: monitoring
+data:
+  warden-k8s-app-dashboard.json: |
+    {
+      "uid": "warden-secops-telemetry",
+      "title": "WARDEN SecOps — Kubernetes & Application Telemetry",
+      "schemaVersion": 39,
+      "version": 1,
+      "refresh": "10s",
+      "time": { "from": "now-15m", "to": "now" },
+      "panels": [
+        {
+          "id": 1,
+          "type": "timeseries",
+          "title": "Pod CPU Utilization (Cores) — warden-secops",
+          "gridPos": { "x": 0, "y": 0, "w": 12, "h": 8 },
+          "datasource": { "type": "prometheus", "uid": "prometheus" },
+          "targets": [
+            {
+              "expr": "sum by (pod) (rate(container_cpu_usage_seconds_total{namespace=\"warden-secops\",container!=\"\",container!=\"POD\"}[1m]))",
+              "legendFormat": "{{pod}}"
+            }
+          ]
+        },
+        {
+          "id": 2,
+          "type": "timeseries",
+          "title": "Pod Memory Utilization (Bytes) — warden-secops",
+          "gridPos": { "x": 12, "y": 0, "w": 12, "h": 8 },
+          "datasource": { "type": "prometheus", "uid": "prometheus" },
+          "fieldConfig": { "defaults": { "unit": "bytes" } },
+          "targets": [
+            {
+              "expr": "sum by (pod) (container_memory_working_set_bytes{namespace=\"warden-secops\",container!=\"\",container!=\"POD\"})",
+              "legendFormat": "{{pod}}"
+            }
+          ]
+        },
+        {
+          "id": 3,
+          "type": "timeseries",
+          "title": "Running Application Replicas (HPA Scaling View)",
+          "gridPos": { "x": 0, "y": 8, "w": 12, "h": 8 },
+          "datasource": { "type": "prometheus", "uid": "prometheus" },
+          "fieldConfig": { "defaults": { "min": 0, "decimals": 0 } },
+          "targets": [
+            {
+              "expr": "kube_deployment_status_replicas_available{namespace=\"warden-secops\"}",
+              "legendFormat": "{{deployment}} (available)"
+            },
+            {
+              "expr": "kube_horizontalpodautoscaler_status_current_replicas{namespace=\"warden-secops\"}",
+              "legendFormat": "HPA {{horizontalpodautoscaler}}"
+            }
+          ]
+        },
+        {
+          "id": 4,
+          "type": "timeseries",
+          "title": "Pod Readiness & Container Restarts (Fault Recovery)",
+          "gridPos": { "x": 12, "y": 8, "w": 12, "h": 8 },
+          "datasource": { "type": "prometheus", "uid": "prometheus" },
+          "targets": [
+            {
+              "expr": "sum by (namespace) (kube_pod_status_ready{namespace=\"warden-secops\",condition=\"true\"})",
+              "legendFormat": "Ready Pods"
+            },
+            {
+              "expr": "sum by (pod) (kube_pod_container_status_restarts_total{namespace=\"warden-secops\"})",
+              "legendFormat": "Restarts {{pod}}"
+            }
+          ]
+        },
+        {
+          "id": 5,
+          "type": "timeseries",
+          "title": "Application Request Throughput (Requests / sec)",
+          "gridPos": { "x": 0, "y": 16, "w": 12, "h": 8 },
+          "datasource": { "type": "prometheus", "uid": "prometheus" },
+          "fieldConfig": { "defaults": { "unit": "reqps" } },
+          "targets": [
+            {
+              "expr": "sum by (service) (rate(warden_http_requests_total[1m]))",
+              "legendFormat": "{{service}}"
+            }
+          ]
+        },
+        {
+          "id": 6,
+          "type": "timeseries",
+          "title": "Application Response Time — p95 & Average Latency",
+          "gridPos": { "x": 12, "y": 16, "w": 12, "h": 8 },
+          "datasource": { "type": "prometheus", "uid": "prometheus" },
+          "fieldConfig": { "defaults": { "unit": "s" } },
+          "targets": [
+            {
+              "expr": "histogram_quantile(0.95, sum by (le, service) (rate(warden_http_request_duration_seconds_bucket[1m])))",
+              "legendFormat": "p95 {{service}}"
+            },
+            {
+              "expr": "sum by (service) (rate(warden_http_request_duration_seconds_sum[1m])) / clamp_min(sum by (service) (rate(warden_http_request_duration_seconds_count[1m])), 0.001)",
+              "legendFormat": "avg {{service}}"
+            }
+          ]
+        },
+        {
+          "id": 7,
+          "type": "timeseries",
+          "title": "Security Audits & IOC Inspections Rate",
+          "gridPos": { "x": 0, "y": 24, "w": 12, "h": 7 },
+          "datasource": { "type": "prometheus", "uid": "prometheus" },
+          "targets": [
+            {
+              "expr": "sum by (scan_type, verdict) (rate(warden_scans_executed_total[1m]))",
+              "legendFormat": "{{scan_type}} [{{verdict}}]"
+            }
+          ]
+        },
+        {
+          "id": 8,
+          "type": "stat",
+          "title": "Open Vulnerabilities & Active Incidents",
+          "gridPos": { "x": 12, "y": 24, "w": 12, "h": 7 },
+          "datasource": { "type": "prometheus", "uid": "prometheus" },
+          "targets": [
+            {
+              "expr": "sum(warden_open_vulnerabilities_total)",
+              "legendFormat": "Open CVEs"
+            },
+            {
+              "expr": "max(warden_active_incidents_total)",
+              "legendFormat": "Active Incidents"
+            }
+          ]
+        }
+      ]
+    }

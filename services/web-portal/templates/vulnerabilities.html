@@ -1,0 +1,156 @@
+{% extends "base.html" %}
+{% block title %}WARDEN // CVE Threat Ledger{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <div>
+    <div class="eyebrow">02 // Threat Intelligence Repository</div>
+    <h1 class="page-title">CVE &amp; Vulnerability Ledger</h1>
+    <p class="page-subtitle">Persisted in PostgreSQL via <span class="mono">intel-service</span>. Filter advisories, log new CVEs, and drive remediation lifecycles.</p>
+  </div>
+</div>
+
+<form class="filter-bar" method="get" action="{{ url_for('vulnerabilities_page') }}" data-testid="vuln-filter-form">
+  <div class="field" style="flex:2;">
+    <label for="filter-q">Search CVE / Title / Component</label>
+    <input type="text" id="filter-q" name="q" value="{{ filters.q }}" placeholder="e.g. openssh, CVE-2025, tomcat">
+  </div>
+  <div class="field">
+    <label for="filter-severity">Severity</label>
+    <select id="filter-severity" name="severity">
+      <option value="">ALL SEVERITIES</option>
+      {% for sev in ['CRITICAL', 'HIGH', 'MEDIUM', 'LOW'] %}
+        <option value="{{ sev }}" {{ 'selected' if filters.severity == sev else '' }}>{{ sev }}</option>
+      {% endfor %}
+    </select>
+  </div>
+  <div class="field">
+    <label for="filter-status">Status</label>
+    <select id="filter-status" name="status">
+      <option value="">ALL STATUSES</option>
+      {% for st in ['OPEN', 'MITIGATING', 'PATCHED'] %}
+        <option value="{{ st }}" {{ 'selected' if filters.status == st else '' }}>{{ st }}</option>
+      {% endfor %}
+    </select>
+  </div>
+  <button type="submit" class="btn btn-navy" data-testid="btn-filter-vulns">Filter Ledger</button>
+  <a href="{{ url_for('vulnerabilities_page') }}" class="btn btn-outline">Reset</a>
+</form>
+
+<div class="grid-ledger">
+  <section class="panel">
+    <div class="panel-header">
+      <h2 class="panel-title">Registered Advisories ({{ vulnerabilities|length }})</h2>
+      <span class="mono" style="font-size:11px;">ORDERED BY CVSS DESC</span>
+    </div>
+    <div class="table-wrap">
+      <table class="ledger" data-testid="vuln-table">
+        <thead>
+          <tr>
+            <th>CVE / Vector</th>
+            <th>Advisory &amp; Remediation</th>
+            <th>CVSS / Severity</th>
+            <th>Status</th>
+            <th>Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for vuln in vulnerabilities %}
+          <tr data-testid="vuln-row-{{ vuln.cve_id }}">
+            <td class="mono" style="white-space:nowrap;">
+              <div style="font-weight:700;">{{ vuln.cve_id }}</div>
+              <div class="row-note">{{ vuln.attack_vector }}</div>
+            </td>
+            <td>
+              <div class="row-title">{{ vuln.title }}</div>
+              <div class="row-note"><strong>Component:</strong> <span class="mono">{{ vuln.affected_component }}</span></div>
+              <div class="row-note">{{ vuln.remediation }}</div>
+            </td>
+            <td style="white-space:nowrap;">
+              <div class="mono" style="font-weight:700; margin-bottom:4px;">{{ vuln.cvss_score }}</div>
+              <span class="stamp stamp-{{ vuln.severity|lower }}">{{ vuln.severity }}</span>
+            </td>
+            <td>
+              <span class="stamp stamp-{{ vuln.status|lower }}" data-testid="status-{{ vuln.cve_id }}">{{ vuln.status }}</span>
+            </td>
+            <td>
+              <div class="action-group">
+                {% if vuln.status != 'MITIGATING' %}
+                <form method="post" action="{{ url_for('update_vulnerability_status_action', vuln_id=vuln.id) }}">
+                  <input type="hidden" name="status" value="MITIGATING">
+                  <button type="submit" class="btn btn-outline btn-sm">Mitigate</button>
+                </form>
+                {% endif %}
+                {% if vuln.status != 'PATCHED' %}
+                <form method="post" action="{{ url_for('update_vulnerability_status_action', vuln_id=vuln.id) }}">
+                  <input type="hidden" name="status" value="PATCHED">
+                  <button type="submit" class="btn btn-navy btn-sm" data-testid="btn-patch-{{ vuln.cve_id }}">Mark Patched</button>
+                </form>
+                {% endif %}
+                <form method="post" action="{{ url_for('delete_vulnerability_action', vuln_id=vuln.id) }}">
+                  <button type="submit" class="btn btn-outline btn-sm" data-testid="btn-delete-{{ vuln.cve_id }}">Purge</button>
+                </form>
+              </div>
+            </td>
+          </tr>
+          {% else %}
+          <tr><td colspan="5" class="empty-state">No advisories matched the current filter criteria.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="panel">
+    <div class="hazard-strip"></div>
+    <div class="panel-header">
+      <h2 class="panel-title">Log New Advisory</h2>
+    </div>
+    <div class="panel-body">
+      <form method="post" action="{{ url_for('create_vulnerability_action') }}" data-testid="create-vuln-form">
+        <div class="field">
+          <label for="cve_id">CVE Identifier</label>
+          <input type="text" id="cve_id" name="cve_id" placeholder="CVE-2026-44102" required>
+        </div>
+        <div class="field">
+          <label for="title">Advisory Title</label>
+          <input type="text" id="title" name="title" placeholder="TLS Handshake Memory Disclosure" required>
+        </div>
+        <div class="field">
+          <label for="affected_component">Affected Component</label>
+          <input type="text" id="affected_component" name="affected_component" placeholder="openssl, nginx, openssh..." required>
+        </div>
+        <div class="grid-2" style="gap:12px;">
+          <div class="field">
+            <label for="severity">Severity</label>
+            <select id="severity" name="severity">
+              <option value="CRITICAL">CRITICAL</option>
+              <option value="HIGH" selected>HIGH</option>
+              <option value="MEDIUM">MEDIUM</option>
+              <option value="LOW">LOW</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="cvss_score">CVSS v3.1</label>
+            <input type="number" id="cvss_score" name="cvss_score" min="0" max="10" step="0.1" value="8.2" required>
+          </div>
+        </div>
+        <div class="field">
+          <label for="attack_vector">Attack Vector</label>
+          <select id="attack_vector" name="attack_vector">
+            <option value="NETWORK" selected>NETWORK</option>
+            <option value="ADJACENT">ADJACENT</option>
+            <option value="LOCAL">LOCAL</option>
+            <option value="PHYSICAL">PHYSICAL</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="remediation">Remediation Directive</label>
+          <textarea id="remediation" name="remediation" placeholder="Patch guidance or compensating control..." required></textarea>
+        </div>
+        <button type="submit" class="btn btn-primary" style="width:100%;" data-testid="btn-submit-vuln">Register Advisory</button>
+      </form>
+    </div>
+  </section>
+</div>
+{% endblock %}
